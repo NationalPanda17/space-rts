@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Space RTS</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <canvas id="bars"></canvas>
+  <div id="mode-hint"></div>
+  <div id="helm-hud" class="panel"><div class="hl">MANUAL CONTROL · <span class="hn"></span></div>
+    <div>W/S throttle · A/D steer · Space or click fire forward guns · right-click marks turret target · M / Esc release</div></div>
+  <div id="selbox"></div>
+  <div id="build-reason"></div>
+
+  <div id="topbar" class="panel">
+    <div class="brand">SPACE&nbsp;RTS <span>prototype 0.6</span></div>
+    <div class="res" title="Credits (from refined ore)"><span class="ico">◆</span><span id="credits">0</span></div>
+    <div class="res" title="Power: used / produced"><span class="ico pwr">⚡</span>
+      <div class="pbar"><div id="power-bar"></div></div><span id="power">0 / 0</span></div>
+    <div class="spacer"></div>
+    <div class="menu tech-btns">
+      <button id="btn-designer" title="Design ships: hull plus modules (B)">Designer <i>B</i></button>
+      <button id="btn-research" title="Research tree and salvaged tech (U)">Research <i>U</i></button>
+    </div>
+    <span id="save-status"></span>
+    <div class="menu">
+      <button id="btn-save" title="Save now (autosaves every 30 s)">Save</button>
+      <button id="btn-export" title="Download a backup file">Export</button>
+      <button id="btn-import" title="Load a backup file">Import</button>
+      <button id="btn-new" title="Erase autosave and start over">New</button>
+      <button id="btn-settings" title="Sound and graphics">⚙</button>
+      <input type="file" id="import-file" accept=".json,application/json" hidden />
+    </div>
+    <div class="hint">H — help</div>
+    <div id="fps">— fps</div>
+  </div>
+
+  <div id="radio"></div>
+  <div id="settings" class="panel hidden"></div>
+
+  <div id="build" class="panel">
+    <div class="side-head">CONSTRUCTION</div>
+    <div id="build-list"></div>
+    <div class="side-foot">R rotate · Shift+click build another · Esc / right-click cancel</div>
+  </div>
+
+  <div id="minimap" class="panel">
+    <canvas></canvas>
+    <div class="mm-btns">
+      <button data-mm="in" title="Zoom in (or scroll)">+</button>
+      <button data-mm="out" title="Zoom out (or scroll)">−</button>
+      <button data-mm="fit" title="Fit everything you own">FIT</button>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <div id="groups" class="panel"></div>
+    <div id="selection" class="panel"></div>
+  </div>
+
+  <div id="tech" class="panel hidden">
+    <div class="tech-head">
+      <button data-tab="designer">SHIP DESIGNER <i>B</i></button>
+      <button data-tab="research">RESEARCH <i>U</i></button>
+      <span class="spacer"></span>
+      <button id="tech-close" title="Close (Esc)">×</button>
+    </div>
+    <div id="tech-body"></div>
+  </div>
+
+  <div id="help" class="panel">
+    <div class="help-head">COMMAND REFERENCE <button id="help-close">×</button></div>
+    <div class="help-cols">
+      <table>
+        <tr><th colspan="2">Fleet</th></tr>
+        <tr><td>Left click / drag</td><td>Select / box select</td></tr>
+        <tr><td>Shift + click / drag</td><td>Add to selection</td></tr>
+        <tr><td>Double-click</td><td>All of that hull on screen</td></tr>
+        <tr><td>Right click <i>(Ctrl+click)</i></td><td>Move in formation</td></tr>
+        <tr><td>Shift + right click</td><td>Queue waypoint</td></tr>
+        <tr><td>Right click enemy</td><td>Attack it</td></tr>
+        <tr><td>Right click own ship</td><td>Escort / guard it</td></tr>
+        <tr><td>G or Option + right click</td><td>Attack-move</td></tr>
+        <tr><td>P then click</td><td>Patrol <i>(Shift adds points)</i></td></tr>
+        <tr><td>T</td><td>Cycle stance</td></tr>
+        <tr><td>M</td><td>Take the helm <i>(manual flight)</i></td></tr>
+        <tr><td>X</td><td>All stop</td></tr>
+        <tr><td>Cmd/Ctrl + A</td><td>Select all ships</td></tr>
+        <tr><td>Ctrl/Option + 1–9</td><td>Assign group</td></tr>
+        <tr><td>1–9 <i>(twice)</i></td><td>Recall group <i>(and jump)</i></td></tr>
+      </table>
+      <table>
+        <tr><th colspan="2">Economy &amp; base</th></tr>
+        <tr><td>Harvester → ore</td><td>Right-click ore to mine</td></tr>
+        <tr><td>Harvester → refinery</td><td>Right-click to unload</td></tr>
+        <tr><td>Sidebar</td><td>Pick a structure, click to place</td></tr>
+        <tr><td>R / Shift+R</td><td>Rotate while placing</td></tr>
+        <tr><td>Shipyard selected</td><td>Queue ships; right-click = rally</td></tr>
+        <tr><td>Delete</td><td>Sell selected structure</td></tr>
+        <tr><td>B</td><td>Ship designer</td></tr>
+        <tr><td>U</td><td>Research tree</td></tr>
+        <tr><td>⚙ (top bar)</td><td>Sound and graphics</td></tr>
+        <tr><th colspan="2">Camera</th></tr>
+        <tr><td>WASD / arrows / edge</td><td>Pan</td></tr>
+        <tr><td>Scroll / pinch</td><td>Zoom to cursor</td></tr>
+        <tr><td>Middle / Space + drag</td><td>Grab and pan</td></tr>
+        <tr><td>Q / E · F · Home</td><td>Rotate · Center · Reset</td></tr>
+        <tr><td>J</td><td>Jump to latest alert</td></tr>
+        <tr><th colspan="2">Exploration</th></tr>
+        <tr><td>Minimap</td><td>Click/drag: look · right-click: move</td></tr>
+        <tr><td>Minimap wheel · FIT</td><td>Zoom · show all your assets</td></tr>
+        <tr><td>Pioneer + V</td><td>Deploy a new Command Hub</td></tr>
+        <tr><td>Gate → Link</td><td>Connect two jump gates</td></tr>
+      </table>
+    </div>
+    <p class="help-note">Harvesters mine ore and haul it to a Command Hub or Refinery for credits. Structures need power: build Solar Arrays or Reactors, or production slows. You can only build inside the range of finished structures — Relay Pylons stretch it. Pirates raid from an outpost far out; destroy it for a bounty (they will rebuild). A hive of swarmers guards the eastern ore field, and something much bigger roams the deep. Stances: Aggressive hunts, Defensive holds ground, Hold fire only shoots when ordered. Gunships' railguns and the cruiser's lance fire forward only: point the ship. Design your own ships with B: pick a hull and fill its weapon, armor, engine and utility slots, then build the design at a Shipyard. Research Labs (U) unlock new modules and fleet-wide bonuses; more labs research faster. Some tech can only be recovered: salvage derelicts, destroy pirate outposts, kill hives and leviathans, or park a ship beside ancient ruins deep in space to decode them. Space is endless: every sector is generated from the world seed as you approach it, with ore fields, derelicts to salvage, ion storms that strip shields, neutral trade stations that buy ore and repair ships, pirate outposts and hives (more dangerous the farther you go). Sensors push back the fog. Build a Pioneer at the shipyard to found new bases far away, and link Jump Gates to move fleets between them. The game autosaves every 30 seconds.</p>
+  </div>
+
+  <!-- Classic scripts (not ES modules) so the game runs straight from file:// -->
+  <script src="vendor/three.bundle.js"></script>
+  <script src="js/core.js"></script>
+  <script src="js/style.js"></script>
+  <script src="js/perf.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/background.js"></script>
+  <script src="js/shipModels.js"></script>
+  <script src="js/skins.js"></script>
+  <script src="js/modules.js"></script>
+  <script src="js/research.js"></script>
+  <script src="js/ships.js"></script>
+  <script src="js/structureModels.js"></script>
+  <script src="js/structures.js"></script>
+  <script src="js/scenery.js"></script>
+  <script src="js/economy.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/helm.js"></script>
+  <script src="js/sectors.js"></script>
+  <script src="js/fog.js"></script>
+  <script src="js/gates.js"></script>
+  <script src="js/minimap.js"></script>
+  <script src="js/build.js"></script>
+  <script src="js/save.js"></script>
+  <script src="js/hud.js"></script>
+  <script src="js/designer.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/settings.js"></script>
+</body>
+</html>
