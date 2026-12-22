@@ -1,0 +1,68 @@
+name: Publish minified site
+
+# Builds a minified copy of the site (scripts/build-dist.cjs) and publishes it to the PUBLIC repo
+# NationalPanda17/space-rts, which GitHub Pages serves at https://nationalpanda17.github.io/space-rts/
+#
+# Setup, once:
+#   1. Rename this repo to space-rts-source and make it private.
+#   2. Create an empty public repo named space-rts and turn on Pages there (Deploy from a branch: main, / (root)).
+#   3. Add a fine-grained token with "Contents: Read and write" on space-rts as this repo's secret PUBLISH_TOKEN.
+# Until then (no token, or still running in the public repo itself) this only builds and checks; it publishes nothing.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  TARGET_REPO: NationalPanda17/space-rts
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: Install the minifiers
+        run: npm install --no-audit --no-fund --prefix "$RUNNER_TEMP/minify" terser@5 clean-css@5 html-minifier-terser@7
+
+      - name: Build the minified site into dist/
+        run: NODE_PATH="$RUNNER_TEMP/minify/node_modules" node scripts/build-dist.cjs
+
+      - name: Check every published script still parses
+        run: |
+          cd dist
+          find . -name "*.js" -print0 | xargs -0 -n1 node --check
+          echo "All scripts parse."
+
+      - name: Publish dist/ to the public repo
+        # Never publish into this repo itself, so the readable source can't be overwritten by accident.
+        if: github.repository != env.TARGET_REPO && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "::notice::PUBLISH_TOKEN isn't set yet, so nothing was published. See the setup steps at the top of this file."
+            exit 0
+          fi
+          cd dist
+          git init -q -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish $(date -u +%Y-%m-%d) build"
+          git push --force -q "https://x-access-token:${TOKEN}@github.com/${TARGET_REPO}.git" main
+          echo "Published to https://github.com/${TARGET_REPO}"
